@@ -1,0 +1,20 @@
+{
+  "name": "独我算法",
+  "short_name": "独我算法",
+  "description": "六类数据（号码/生肖/头数/尾数/五行/波色）按顺序繁衍推算工具，纯本地计算，离线可用。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e1014",
+  "theme_color": "#0e1014",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
