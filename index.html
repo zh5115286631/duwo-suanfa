@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="独我算法">
+<title>独我算法 · 六类繁衍</title>
+<style>
+  :root{
+    --bg:#0e1014; --card:#171a21; --card2:#1e222b; --line:#2a2f3a;
+    --txt:#e8eaf0; --sub:#8b93a3; --acc:#ffc94d; --acc2:#5b8cff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    padding:14px 12px 22px;max-width:720px;margin:0 auto;
+  }
+  h1{font-size:17px;margin:2px 0 12px;font-weight:600;letter-spacing:.5px}
+  h1 span{color:var(--acc)}
+  .tip{font-size:11.5px;color:var(--sub);line-height:1.6;margin:-6px 0 10px}
+  .lbl{font-size:12px;color:var(--sub);margin:12px 0 6px;display:flex;justify-content:space-between;align-items:center}
+  .lbl b{color:var(--txt);font-weight:500;font-size:12px}
+  textarea{
+    width:100%;min-height:190px;resize:vertical;
+    background:var(--card);color:var(--txt);border:1px solid var(--line);
+    border-radius:14px;padding:12px;font-size:13px;line-height:1.7;
+    font-family:ui-monospace,Menlo,Consolas,"PingFang SC",monospace;
+    outline:none;
+  }
+  textarea:focus{border-color:#3d4557}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  button{
+    flex:1 1 auto;min-width:78px;border:0;border-radius:12px;padding:11px 10px;
+    font-size:13.5px;font-weight:500;color:#14161b;background:var(--acc);
+    font-family:inherit;
+  }
+  button.ghost{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+  button.blue{background:var(--acc2);color:#fff}
+  button:active{opacity:.75}
+  .out{
+    margin-top:14px;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:12px;min-height:120px;max-height:46vh;overflow:auto;
+    font-family:ui-monospace,Menlo,Consolas,"PingFang SC",monospace;
+    font-size:13.5px;line-height:1.95;letter-spacing:.4px;word-break:break-all;white-space:pre-wrap;
+  }
+  .out .ph{color:#5a6272;font-size:12.5px;letter-spacing:0}
+  .meta{font-size:11.5px;color:var(--sub);margin:8px 2px 0;line-height:1.6}
+  .meta b{color:var(--acc);font-weight:500}
+  .bar{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<h1>独我算法 <span>·</span> 六类繁衍</h1>
+<div class="tip">粘贴「号码 / 生肖 / 头数 / 尾数 / 五行 / 波色」，格式如 <b>13：4</b>；一行一个也行，用空格或逗号隔开也行。</div>
+
+<div class="lbl"><b>输入内容</b><span>默认已填样例</span></div>
+<textarea id="inp" spellcheck="false"></textarea>
+
+<div class="row">
+  <button id="go">开始推算</button>
+  <button class="ghost" id="demo">填样例</button>
+  <button class="ghost" id="swap">按轮分行</button>
+</div>
+
+<div class="lbl"><b>内容结果</b><span id="cnt"></span></div>
+<div class="out" id="out"><span class="ph">点「开始推算」出结果…</span></div>
+<div class="meta" id="meta"></div>
+
+<div class="bar">
+  <button class="ghost" id="oddeven">单双分开</button>
+  <button class="ghost" id="dupe">重复区分提取</button>
+  <button class="blue" id="copy">一键复制</button>
+  <button class="ghost" id="clear">清空</button>
+</div>
+
+<script>
+"use strict";
+
+/* ===================== 样例数据 ===================== */
+const DEMO = `号码：
+13：4
+02：3
+26：3
+42：3
+43：3
+46：3
+03：2
+23：2
+24：2
+38：2
+
+生肖：
+蛇：9
+鸡：5
+马：5
+牛：5
+鼠：5
+羊：5
+龙：4
+猴：3
+虎：3
+狗：2
+兔：2
+猪：2
+
+头数：
+4：15
+2：11
+0：10
+1：10
+3：4
+
+尾数：
+3：11
+2：8
+6：8
+4：6
+8：5
+1：4
+7：4
+5：3
+0：1
+
+五行：
+金：18
+木：10
+火：9
+水：9
+土：4
+
+波色：
+红：20
+蓝：17
+绿：13`;
+
+/* ===================== 解析 ===================== */
+const SECS = ["号码","生肖","头数","尾数","五行","波色"];
+
+function parseData(text){
+  const d = {"号码":[],"生肖":[],"头数":[],"尾数":[],"五行":[],"波色":[]};
+  const lines = String(text).replace(/[，、；;]/g,"\n").split(/\n+/);
+  let cur = null;
+  for(const raw of lines){
+    let line = raw.trim();
+    if(!line) continue;
+    for(const s of SECS){
+      if(line.indexOf(s) === 0){
+        cur = s;
+        line = line.slice(s.length).replace(/^[：:\s]+/,"");
+        break;
+      }
+    }
+    if(!cur) continue;
+    const re = /([0-9A-Za-z\u4e00-\u9fa5]{1,3})\s*[:：]\s*(\d{1,3})/g;
+    let m;
+    while((m = re.exec(line)) !== null){
+      d[cur].push({label:m[1], count:parseInt(m[2],10)});
+    }
+  }
+  return d;
+}
+
+/* ===================== 推算核心 ===================== */
+function tok(c, H){
+  if(c >= 10) return String(c);
+  return String(H) + String(c);
+}
+function pad2(n){ return n < 10 ? "0" + n : String(n); }
+
+function compute(d){
+  const num = d["号码"];
+  if(!num.length) return {passes:[], tokens:[]};
+  const passes = [];
+  for(let i = 0; i < num.length; i++){
+    const c = num[i].count;
+    const H = c >= 10 ? parseInt(String(c)[0],10) : c;
+    const row = [];
+    row.push(pad2(c));
+    for(let j = i + 1; j < num.length; j++){
+      row.push(tok(num[j].count, H));
+    }
+    for(const it of d["生肖"]) row.push(tok(it.count, H));
+    for(const it of d["头数"]) row.push(tok(it.count, H));
+    for(const it of d["尾数"]) row.push(tok(it.count, H));
+    for(const it of d["五行"]) row.push(tok(it.count, H));
+    for(const it of d["波色"]) row.push(tok(it.count, H));
+    passes.push(row);
+  }
+  const tokens = [];
+  for(const p of passes) for(const t of p) tokens.push(t);
+  return {passes, tokens};
+}
+
+/* ===================== 干支 / 生肖 / 冲 ===================== */
+function jdn(y,m,dd){
+  const a = Math.floor((14 - m) / 12);
+  const yy = y + 4800 - a;
+  const mm = m + 12*a - 3;
+  return dd + Math.floor((153*mm + 2)/5) + 365*yy + Math.floor(yy/4)
+         - Math.floor(yy/100) + Math.floor(yy/400) - 32045;
+}
+const GAN = ["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+const ZHI = ["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+const ZOD = ["鼠","牛","虎","兔","龙","蛇","马","羊","猴","鸡","狗","猪"];
+const WK  = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+
+function dayInfo(now){
+  const y = now.getFullYear(), m = now.getMonth()+1, dd = now.getDate();
+  const idx = ((jdn(y,m,dd) + 49) % 60 + 60) % 60;
+  const gan = GAN[idx % 10], zhi = ZHI[idx % 12];
+  const z = ZOD[idx % 12];
+  const chong = ZOD[(idx % 12 + 6) % 12];
+  return {gz: gan + zhi, zhi, zodiac: z, chong, week: WK[now.getDay()]};
+}
+function stamp(){
+  const n = new Date();
+  const p = k => (k < 10 ? "0" + k : "" + k);
+  const info = dayInfo(n);
+  return {
+    time: `${n.getFullYear()}-${p(n.getMonth()+1)}-${p(n.getDate())} ${p(n.getHours())}:${p(n.getMinutes())} ${info.week}`,
+    luck: `今日：${info.gz}日 · 生肖${info.zodiac} · 冲${info.chong}`
+  };
+}
+
+/* ===================== 状态与渲染 ===================== */
+const $ = id => document.getElementById(id);
+const inpEl = $("inp"), outEl = $("out"), cntEl = $("cnt"), metaEl = $("meta");
+
+let state = {passes:[], tokens:[], view:"all", perPass:false};
+
+function render(){
+  const t = state.tokens;
+  cntEl.textContent = t.length ? `共 ${t.length} 个` : "";
+  if(!t.length){
+    outEl.innerHTML = '<span class="ph">点「开始推算」出结果…</span>';
+    metaEl.textContent = "";
+    return;
+  }
+  let text = "";
+  if(state.view === "all"){
+    if(state.perPass){
+      state.passes.forEach((p,i)=>{ text += `第${i+1}轮：` + p.join(" ") + "\n"; });
+    }else{
+      text = t.join(" ");
+    }
+  }else if(state.view === "oddeven"){
+    const odd = [], even = [];
+    for(const x of t){ (parseInt(x,10) % 2 ? odd : even).push(x); }
+    text = "单数：\n" + (odd.join(" ") || "无") + "\n\n双数：\n" + (even.join(" ") || "无");
+  }else if(state.view === "dupe"){
+    const map = new Map();
+    for(const x of t) map.set(x, (map.get(x)||0) + 1);
+    const arr = [...map.entries()].filter(e=>e[1] > 1).sort((a,b)=> b[1]-a[1] || (parseInt(a[0])-parseInt(b[0])));
+    text = arr.length
+      ? "重复号（出现次数）：\n" + arr.map(e=>`${e[0]}×${e[1]}`).join("  ")
+      : "没有重复号";
+  }
+  outEl.textContent = text;
+  const s = stamp();
+  metaEl.innerHTML = `${s.time}　<b>${s.luck.split("：")[1]}</b>`;
+}
+
+function run(){
+  const d = parseData(inpEl.value);
+  if(!d["号码"].length){
+    outEl.innerHTML = '<span class="ph">没读到「号码」数据，检查一下格式：号码：\n13：4 …</span>';
+    cntEl.textContent = ""; metaEl.textContent = "";
+    state = {passes:[], tokens:[], view:"all", perPass:state.perPass};
+    return;
+  }
+  const r = compute(d);
+  state = {passes:r.passes, tokens:r.tokens, view:"all", perPass:state.perPass};
+  render();
+}
+
+/* ===================== 交互 ===================== */
+$("go").onclick = run;
+$("demo").onclick = () => { inpEl.value = DEMO; run(); };
+$("swap").onclick = () => {
+  state.perPass = !state.perPass;
+  $("swap").textContent = state.perPass ? "连续一行" : "按轮分行";
+  if(state.view !== "all") state.view = "all";
+  render();
+};
+$("oddeven").onclick = () => { if(!state.tokens.length) return run(); state.view = "oddeven"; render(); };
+$("dupe").onclick    = () => { if(!state.tokens.length) return run(); state.view = "dupe"; render(); };
+
+$("clear").onclick = () => {
+  state = {passes:[], tokens:[], view:"all", perPass:state.perPass};
+  outEl.innerHTML = '<span class="ph">已清空，点「开始推算」重新出结果…</span>';
+  cntEl.textContent = ""; metaEl.textContent = "";
+};
+
+$("copy").onclick = async () => {
+  const body = outEl.innerText.trim();
+  if(!body || !state.tokens.length){ outEl.innerHTML = '<span class="ph">还没有结果可复制</span>'; return; }
+  const s = stamp();
+  const head = `${s.time}\n${s.luck}\n————————\n`;
+  const full = head + body;
+  try{
+    await navigator.clipboard.writeText(full);
+  }catch(e){
+    const ta = document.createElement("textarea");
+    ta.value = full; ta.style.position = "fixed"; ta.style.left = "-9999px";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); }catch(_){}
+    document.body.removeChild(ta);
+  }
+  const old = $("copy").textContent;
+  $("copy").textContent = "已复制 ✓";
+  setTimeout(()=>{ $("copy").textContent = old; }, 1200);
+};
+
+/* 初始化 */
+inpEl.value = DEMO;
+const s0 = stamp();
+metaEl.innerHTML = `${s0.time}　<b>${s0.luck.split("：")[1]}</b>`;
+run();
+
+/* 离线缓存（PWA） */
+if("serviceWorker" in navigator && location.protocol === "https:"){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
